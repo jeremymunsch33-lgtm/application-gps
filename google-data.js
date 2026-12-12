@@ -6,7 +6,7 @@
   const fields = ['saison','periode','semaine','groupe','jour','moment','partie','athletique','player','temps','tpi','gs','acc','dec','distance','r15','r19','r19n','sprint','sprintN','d30','d32','vitesse','vmaxPct','matchType','journee','poste','positionStatus','statut'];
   const columns = {saison:'Saison',periode:'Periode',semaine:'Semaine',groupe:'Groupe',jour:'Date',moment:'Moment',partie:'PARTIE',athletique:'ATHLETIQUE',player:'Player',temps:'min',tpi:'TPI',gs:'GS',acc:'A3 (n)',dec:'D3 (n)',distance:'Distance (m)',r15:'R>15 (m)',r19:'R>19,8 (m)',r19n:'R>19,8 (n)',sprint:'Sprint (m)',sprintN:'Sprint (n)',d30:'Sprint 30m (m)',d32:'Sprint 32m (m)',vitesse:'Max Speed (km/h)',vmaxPct:'Max Speed (%)'};
   const numeric = new Set(['temps','tpi','gs','acc','dec','distance','r15','r19','r19n','sprint','sprintN','d30','d32','vitesse','vmaxPct']);
-  let token = '', expires = 0, cached = null;
+  let token = '', expires = 0, cached = null, bannerRevision = '';
   const str = v => String(v == null ? '' : v).trim();
   const norm = v => str(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,'');
   const group = v => ({u19:'espoir',u17:'avenir',u16:'avenir',rp:'elite'}[norm(v)] || norm(v));
@@ -35,14 +35,32 @@
   async function getRange(range, option) {
     const url='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(config.spreadsheetId)+'/values/'+encodeURIComponent(range)+'?valueRenderOption='+option+'&dateTimeRenderOption=SERIAL_NUMBER';
     const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
-    if(response.status===401){token='';cached=null;showLogin('Votre connexion a expiré. Reconnectez-vous.');throw Error('Connexion expirée')}
-    if(response.status===403){token='';cached=null;showLogin('Accès refusé : vérifiez le partage du fichier et l’activation de l’API Google Sheets.');throw Error('Accès refusé')}
+    if(response.status===401){token='';cached=null;clearBanner();showLogin('Votre connexion a expiré. Reconnectez-vous.');throw Error('Connexion expirée')}
+    if(response.status===403){token='';cached=null;clearBanner();showLogin('Accès refusé : vérifiez le partage du fichier et l’activation de l’API Google Sheets.');throw Error('Accès refusé')}
     if(!response.ok){const err=Error('Lecture Google Sheets impossible ('+response.status+'). Vérifiez les noms des feuilles et la configuration.');err.status=response.status;throw err}
     return (await response.json()).values||[];
   }
+  function clearBanner(){bannerRevision='';const banner=document.querySelector('.report-banner');if(banner)banner.style.backgroundImage='none'}
+  async function loadPrivateBanner(metadata, optional) {
+    const header=metadata[0]||[], marker=str(header[0]), revision=str(header[1]), count=Number(header[2]);
+    if(!marker){clearBanner();return}
+    if(marker!=='BANDEAU_PNG_BASE64'||!/^([a-f0-9]{64})$/.test(revision)||!Number.isInteger(count)||count<1||count>100){clearBanner();return}
+    if(revision===bannerRevision)return;
+    const sessionToken=token, ranges=[];
+    for(let start=2;start<count+2;start+=20)ranges.push("'BANDEAU'!A"+start+':A'+Math.min(start+19,count+1));
+    const values=await Promise.all(ranges.map(optional));
+    const parts=values.flat().map(row=>str(row[0]));
+    if(parts.length!==count||parts.some(part=>!/^P:[A-Za-z0-9+/=]+$/.test(part))){clearBanner();return}
+    const encoded=parts.map(part=>part.slice(2)).join('');if(!encoded.startsWith('iVBORw0KGgo')){clearBanner();return}
+    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const actual=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+    if(actual!==revision||token!==sessionToken){clearBanner();return}
+    const banner=document.querySelector('.report-banner');if(banner)banner.style.backgroundImage='url("data:image/png;base64,'+encoded+'")';bannerRevision=revision;
+  }
   async function bootstrap(force, requested) {
     if(!token || Date.now()>=expires)throw Error('Connectez-vous avec Google.');
-    if(force||!cached){const optional=range=>getRange(range,'UNFORMATTED_VALUE').catch(err=>{if(err.status===400)return [];throw err});const result=await Promise.all([getRange("'EFFECTIF'!A:AC",'UNFORMATTED_VALUE'),getRange("'MATCH'!A:G",'UNFORMATTED_VALUE'),getRange("'POSTE MATCH'!A:J",'UNFORMATTED_VALUE'),getRange("'JOUEURS'!A:D",'UNFORMATTED_VALUE'),getRange("'EFFECTIF'!X2:X",'FORMATTED_VALUE'),optional("'ADVERSAIRE'!A:I"),optional("'RÉFÉRENCE L1'!A:K"),optional("'LOGOS'!A:B")]); cached=convert([...result.slice(0,4),result[5],result[6],result[7]],result[4]);document.getElementById('sync-status').textContent='Données chargées à '+new Date().toLocaleTimeString('fr-FR');}
+    if(force||!cached){const optional=range=>getRange(range,'UNFORMATTED_VALUE').catch(err=>{if(err.status===400)return [];throw err});const result=await Promise.all([getRange("'EFFECTIF'!A:AC",'UNFORMATTED_VALUE'),getRange("'MATCH'!A:G",'UNFORMATTED_VALUE'),getRange("'POSTE MATCH'!A:J",'UNFORMATTED_VALUE'),getRange("'JOUEURS'!A:D",'UNFORMATTED_VALUE'),getRange("'EFFECTIF'!X2:X",'FORMATTED_VALUE'),optional("'ADVERSAIRE'!A:I"),optional("'RÉFÉRENCE L1'!A:K"),optional("'LOGOS'!A:B"),optional("'BANDEAU'!A1:C1")]); cached=convert([...result.slice(0,4),result[5],result[6],result[7]],result[4]);try{await loadPrivateBanner(result[8],optional)}catch(error){clearBanner();if(!token)throw error}document.getElementById('sync-status').textContent='Données chargées à '+new Date().toLocaleTimeString('fr-FR');}
     const seasons=Array.from(new Set(cached.rows.map(r=>r.saison).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
     const ordered=cached.rows.filter(r=>r.saison&&r.groupe&&r.moment&&r.athletique).sort((a,b)=>b.jour.localeCompare(a.jour));
     const season=seasons.includes(requested)?requested:(ordered.length?ordered[0].saison:seasons[seasons.length-1]||'');
@@ -56,7 +74,7 @@
       if(!window.google.accounts){showLogin('Le service de connexion Google n’est pas chargé. Vérifiez votre connexion Internet.');return}
       const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',callback:async response=>{if(response.error){showLogin('Connexion refusée : '+response.error);return}token=response.access_token;expires=Date.now()+(response.expires_in||3600)*1000-30000;cached=null;try{await bootstrap(true,'');document.getElementById('auth-panel').style.display='none';document.getElementById('refresh').click()}catch(e){token='';cached=null;showLogin(e.message)}}});client.requestAccessToken();
     });
-    document.getElementById('logout').addEventListener('click',()=>{let old=token;token='';expires=0;cached=null;if(old&&google.accounts)google.accounts.oauth2.revoke(old,()=>{});location.reload()});
+    document.getElementById('logout').addEventListener('click',()=>{let old=token;token='';expires=0;cached=null;clearBanner();if(old&&google.accounts)google.accounts.oauth2.revoke(old,()=>{});location.reload()});
     setInterval(()=>{if(token && document.visibilityState==='visible')document.getElementById('refresh').click()},300000);
   });
   if(typeof module!=='undefined'&&module.exports)module.exports={convert,minutes,date};
