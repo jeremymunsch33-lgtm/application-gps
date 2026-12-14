@@ -70,6 +70,7 @@ button,select,input,textarea{font-family:inherit}
 @media print{.page > .report-banner{background:none;min-height:0;padding:2px}.report-banner-content{margin:0;width:100%;padding:0;background:none;text-shadow:none}.report-banner h1{color:#142943;font-size:16px}.report-banner p,.report-banner #sync-status{color:#333}}
 </style></head><body><div id="auth-panel" style="position:fixed;inset:0;z-index:1000;background:#f2f3f5;display:flex;align-items:center;justify-content:center;padding:20px"><div style="background:white;padding:28px;border-radius:8px;max-width:520px;box-shadow:0 2px 12px #0002"><h1>Rapport GPS</h1><p>Connectez-vous avec un compte Google autorisé à accéder au fichier.</p><button id="login" type="button">Se connecter avec Google</button><p id="auth-status" role="status"></p></div></div><div class="app-layout"><nav class="sidebar" id="sidebar" aria-label="Navigation"><div class="sidebar-heading"><strong>RAPPORT GPS</strong><button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Réduire le menu" aria-expanded="true" title="Réduire le menu">‹</button></div><button id="nav-session" class="nav-button" type="button" aria-current="page" aria-label="Séance" title="Séance"><span class="nav-icon" aria-hidden="true">SÉ</span><span class="nav-label">Séance</span></button><button id="nav-week" class="nav-button" type="button" aria-label="Semaine" title="Semaine"><span class="nav-icon" aria-hidden="true">SEM</span><span class="nav-label">Semaine</span></button><button id="nav-match" class="nav-button" type="button" aria-label="Match" title="Match"><span class="nav-icon" aria-hidden="true">MT</span><span class="nav-label">Match</span></button><button id="nav-comparative" class="nav-button" type="button" aria-label="Comparatif" title="Comparatif"><span class="nav-icon" aria-hidden="true">CMP</span><span class="nav-label">Comparatif</span></button><button id="nav-seasons" class="nav-button" type="button" aria-label="Saisons" title="Saisons"><span class="nav-icon" aria-hidden="true">SAI</span><span class="nav-label">Saisons</span></button><button id="nav-individual" class="nav-button" type="button" aria-label="Individuel" title="Individuel"><span class="nav-icon" aria-hidden="true">IND</span><span class="nav-label">Individuel</span></button><button id="nav-reference" class="nav-button" type="button" aria-label="Référence match" title="Référence match"><span class="nav-icon" aria-hidden="true">REF</span><span class="nav-label">Référence match</span></button></nav><div class="page">
 <header class="report-banner"><div class="report-banner-content"><h1 id="title">RAPPORT SÉANCE GPS</h1><p id="subtitle">Sélectionnez une séance</p><p id="sync-status" style="font-size:12px;margin-top:8px"></p><button type="button" id="logout">Se déconnecter</button></div></header>
+<p style="margin:5px 12px;color:#586b80;font-size:11px;text-align:center">Les cumuls et moyennes utilisent les valeurs renseignées : ils peuvent être partiels si des données manquent. Un tiret indique une valeur indisponible.</p>
 <main><div class="filter-toolbar"><button id="filters-toggle" type="button" aria-controls="filters-panel" aria-expanded="true">Masquer les filtres</button></div><div class="filters" id="filters-panel"><label>Saison<select id="saison"></select></label><label>Groupe<select id="groupe"></select></label><label>Période<select id="periode"></select></label><label>Semaine<select id="semaine"></select></label><label>Date<select id="jour"></select></label><label>Moment<select id="moment"></select></label><label>ATHLETIQUE<select id="athletique"></select></label>
 <label id="filter-match-competition" hidden>Championnat<select id="match-competition"></select></label><label id="filter-match-day" hidden>Journée<select id="match-day"></select></label><label id="filter-match-start" hidden>De la semaine<select id="match-start"></select></label><label id="filter-match-end" hidden>À la semaine<select id="match-end"></select></label><div class="filter-field" id="filter-match-selection" hidden><span class="filter-label">Matchs à comparer</span><select id="match-selection" multiple size="3"></select></div><div class="filter-field" id="filter-match-indicators" hidden><span class="filter-label">Indicateurs à afficher</span><select id="match-indicators" multiple size="3"><option value="temps" selected>Minutes</option><option value="tpi" selected>TPI (GS)</option><option value="distance" selected>Distance (m/min)</option><option value="r15" selected>Distance &gt;15</option><option value="r19" selected>Distance &gt;19,8</option><option value="sprint" selected>Sprint (m)</option><option value="sprintN">Sprints (n)</option><option value="d30" selected>Distance &gt;30 (&gt;32)</option><option value="acc" selected>Accélérations / Décélérations</option></select></div>
 <label id="filter-individual-player" hidden>Joueur<select id="individual-player"></select></label><select id="individual-view" hidden aria-hidden="true"><option value="week">Évolution par semaine</option><option value="session">Évolution des séances</option><option value="match">Évolution des matchs</option></select><label id="filter-individual-start" hidden>De la semaine<select id="individual-start"></select></label><label id="filter-individual-end" hidden>À la semaine<select id="individual-end"></select></label>
@@ -103,6 +104,10 @@ function available(k){
 }
 function updateOptions(){['saison','periode','semaine','groupe','jour','moment','athletique'].forEach(function(k){var el=document.getElementById(k),selected=el.value,values=available(k);el.innerHTML='<option value="">'+labels[k]+'</option>'+values.map(function(v){return '<option value="'+text(v)+'">'+text(k==='jour'?day(v):v)+'</option>'}).join('');el.value=values.indexOf(selected)>=0?selected:'';if(mode==='session'&&k==='athletique'&&value('jour')&&values.length===1)el.value=values[0]})}
 function metric(r,k){if(r.referenceMetrics&&Object.prototype.hasOwnProperty.call(r.referenceMetrics,k))return r.referenceMetrics[k];if(k==='density')return r.r19n!==null&&r.temps>0?r.r19n/r.temps:null;if(k==='rate')return r.distance!==null&&r.temps>0?r.distance/r.temps:null;if(k==='pct15')return r.r15!==null&&r.distance>0?r.r15/r.distance*100:null;if(k==='pct19')return r.r19!==null&&r.distance>0?r.r19/r.distance*100:null;if(k==='sprintMin'||k==='accMin'||k==='decMin'){var f=k==='sprintMin'?'sprint':k==='accMin'?'acc':'dec';return r.temps>0&&typeof r[f]==='number'?r[f]/r.temps:null}return r[k]}
+function availableNumbers(rows,k){return rows.map(function(r){return r[k]}).filter(function(v){return typeof v==='number'&&Number.isFinite(v)})}
+function availableSum(rows,k){var vals=availableNumbers(rows,k);return vals.length?vals.reduce(function(a,b){return a+b},0):null}
+function availableMax(rows,k){var vals=availableNumbers(rows,k);return vals.length?Math.max.apply(null,vals):null}
+function weightedGS(rows){var valid=rows.filter(function(r){return typeof r.gs==='number'&&Number.isFinite(r.gs)&&typeof r.temps==='number'&&Number.isFinite(r.temps)&&r.temps>0}),total=valid.reduce(function(a,r){return a+r.temps},0);return total>0?valid.reduce(function(a,r){return a+r.gs*r.temps},0)/total:null}
 function aggregateParts(rows){
   var grouped=new Map(),output=[],warnings=0;
   var identity=['saison','groupe','periode','semaine','jour','moment','athletique','player'];
@@ -113,11 +118,11 @@ function aggregateParts(rows){
     var names=parts.map(function(r){return (r.partie||'').trim().toLocaleLowerCase('fr')});
     if(names.some(function(n){return !n})||new Set(names).size!==names.length){warnings++;parts.forEach(function(r){output.push(r)});return}
     var result=Object.assign({},parts[0]);
-    sums.forEach(function(k){result[k]=parts.every(function(r){return typeof r[k]==='number'&&Number.isFinite(r[k])})?parts.reduce(function(total,r){return total+r[k]},0):null});
-    result.vitesse=parts.every(function(r){return typeof r.vitesse==='number'&&Number.isFinite(r.vitesse)})?Math.max.apply(null,parts.map(function(r){return r.vitesse})):null;
-    result.vmaxPct=parts.every(function(r){return typeof r.vmaxPct==='number'&&Number.isFinite(r.vmaxPct)})?Math.max.apply(null,parts.map(function(r){return r.vmaxPct})):null;
-    result.tpi=parts.every(function(r){return typeof r.tpi==='number'&&Number.isFinite(r.tpi)})?parts.reduce(function(total,r){return total+r.tpi},0):null;
-    result.gs=parts.every(function(r){return typeof r.gs==='number'&&Number.isFinite(r.gs)&&typeof r.temps==='number'&&Number.isFinite(r.temps)&&r.temps>=0})&&result.temps>0?parts.reduce(function(total,r){return total+r.gs*r.temps},0)/result.temps:null;
+    sums.forEach(function(k){result[k]=availableSum(parts,k)});
+    result.vitesse=availableMax(parts,'vitesse');
+    result.vmaxPct=availableMax(parts,'vmaxPct');
+    result.tpi=availableSum(parts,'tpi');
+    result.gs=weightedGS(parts);
     result.partie=parts.map(function(r){return r.partie}).join(' + ');output.push(result);
   });
   return {rows:output,warnings:warnings};
@@ -126,9 +131,9 @@ function aggregateWeek(rows){
   var byPlayer=new Map(), sums=['temps','distance','r15','r19','r19n','sprint','sprintN','d30','d32','acc','dec','tpi'];
   rows.forEach(function(r){if(!byPlayer.has(r.player))byPlayer.set(r.player,[]);byPlayer.get(r.player).push(r)});
   return Array.from(byPlayer.values()).map(function(parts){var result=Object.assign({},parts[0]);
-    sums.forEach(function(k){result[k]=parts.every(function(r){return typeof r[k]==='number'&&Number.isFinite(r[k])})?parts.reduce(function(total,r){return total+r[k]},0):null});
-    result.vitesse=parts.every(function(r){return typeof r.vitesse==='number'&&Number.isFinite(r.vitesse)})?Math.max.apply(null,parts.map(function(r){return r.vitesse})):null;
-    result.gs=parts.every(function(r){return typeof r.gs==='number'&&Number.isFinite(r.gs)&&typeof r.temps==='number'&&Number.isFinite(r.temps)&&r.temps>=0})&&result.temps>0?parts.reduce(function(total,r){return total+r.gs*r.temps},0)/result.temps:null;
+    sums.forEach(function(k){result[k]=availableSum(parts,k)});
+    result.vitesse=availableMax(parts,'vitesse');
+    result.gs=weightedGS(parts);
     return result;
   });
 }
@@ -137,12 +142,12 @@ function sessionAverages(rows){
   rows.forEach(function(r){var id=JSON.stringify([r.saison,r.periode,r.semaine,r.jour,r.moment,r.athletique]);if(!sessions.has(id))sessions.set(id,[]);sessions.get(id).push(r)});
   var blocks=Array.from(sessions.values());if(!blocks.length)return null;
   var res={};
-  sums.forEach(function(k){var vals=blocks.map(function(block){return block.every(function(r){return typeof r[k]==='number'&&Number.isFinite(r[k])})?mean(block,k):null});res[k]=vals.every(function(v){return v!==null})?vals.reduce(function(a,b){return a+b},0):null});
-  var maxes=blocks.map(function(block){return block.every(function(r){return typeof r.vitesse==='number'&&Number.isFinite(r.vitesse)})?mean(block,'vitesse'):null});
-  res.vitesse=maxes.every(function(v){return v!==null})?Math.max.apply(null,maxes):null;
+  sums.forEach(function(k){var vals=blocks.map(function(block){return mean(block,k)}).filter(function(v){return v!==null});res[k]=vals.length?vals.reduce(function(a,b){return a+b},0):null});
+  var maxes=blocks.map(function(block){return mean(block,'vitesse')}).filter(function(v){return v!==null});
+  res.vitesse=maxes.length?Math.max.apply(null,maxes):null;
   // Ratio pondéré par le temps de chaque séance, calculé sur les moyennes des séances.
-  var gsParts=blocks.map(function(block){if(!block.every(function(r){return typeof r.gs==='number'&&Number.isFinite(r.gs)&&typeof r.temps==='number'&&Number.isFinite(r.temps)&&r.temps>=0}))return null;var total=block.reduce(function(a,r){return a+r.temps},0);return total>0?{gs:block.reduce(function(a,r){return a+r.gs*r.temps},0)/total,minutes:mean(block,'temps')}:null});
-  var sumTime=gsParts.every(function(x){return x!==null})?gsParts.reduce(function(a,x){return a+x.minutes},0):0;
+  var gsParts=blocks.map(function(block){var valid=block.filter(function(r){return typeof r.gs==='number'&&Number.isFinite(r.gs)&&typeof r.temps==='number'&&Number.isFinite(r.temps)&&r.temps>0});return valid.length?{gs:weightedGS(valid),minutes:mean(valid,'temps')}:null}).filter(Boolean);
+  var sumTime=gsParts.reduce(function(a,x){return a+x.minutes},0);
   res.gs=sumTime>0?gsParts.reduce(function(a,x){return a+x.gs*x.minutes},0)/sumTime:null;
   return res;
 }
@@ -218,7 +223,7 @@ function evolutionValues(weekRows){
  var sessions=new Map();grouped.rows.forEach(function(r){var id=JSON.stringify([r.periode,r.semaine,r.jour,r.moment,r.athletique]);if(!sessions.has(id))sessions.set(id,[]);sessions.get(id).push(r)});
  var blocks=Array.from(sessions.values());if(!blocks.length)return null;
  var fields=['temps','tpi','gs','distance','r15','r19','sprint','d30','d32','vmaxPct','acc','dec'],out={};
- fields.forEach(function(k){var means=blocks.map(function(block){return mean(block,k)}).filter(function(n){return n!==null&&Number.isFinite(n)});out[k]=means.length===blocks.length?means.reduce(function(a,b){return a+b},0)/means.length:null});
+ fields.forEach(function(k){var means=blocks.map(function(block){return mean(block,k)}).filter(function(n){return n!==null&&Number.isFinite(n)});out[k]=means.length?means.reduce(function(a,b){return a+b},0)/means.length:null});
  out.rate=out.temps>0&&out.distance!==null?out.distance/out.temps:null;out.pct15=out.distance>0&&out.r15!==null?out.r15/out.distance*100:null;out.pct19=out.distance>0&&out.r19!==null?out.r19/out.distance*100:null;return out;
 }
 function compactGraphLabel(label){var s=String(label||'').trim();return s.replace(/^Semaine\s+(\S+)/i,'S$1').replace(/^(\d{2}\/\d{2})\/\d{4}(?=\s|$)/,'$1').replace(/^(\d{2}\/\d{2})\/\d{2}(?=\s|$)/,'$1')}
@@ -284,8 +289,8 @@ function renderWeekRatio(){
  table.innerHTML=heads+'<tbody>'+rows+'</tbody>';status.textContent=rows?windowWeeks.length+' semaine(s) : '+windowWeeks.join(', ')+' · groupe '+group:'Aucune donnée pour cette sélection.';
 }
 function collectiveMatch(rows){
- if(!rows.length)return null;var g=rows.filter(function(r){return cleanPosition(r.poste||playerPositions.get(r.player))!=='gb'}),out={},summed=['distance','r15','r19','r19n','sprint','sprintN','d30','d32','acc','dec'];summed.forEach(function(k){out[k]=rows.every(function(r){return typeof r[k]==='number'&&Number.isFinite(r[k])})?rows.reduce(function(a,r){return a+r[k]},0):null});out.temps=rows.every(function(r){return typeof r.temps==='number'&&Number.isFinite(r.temps)})?Math.max.apply(null,rows.map(function(r){return r.temps})):null;out.tpi=mean(g,'tpi');out.gs=mean(g,'gs');out.vitesse=rows.every(function(r){return typeof r.vitesse==='number'&&Number.isFinite(r.vitesse)})?Math.max.apply(null,rows.map(function(r){return r.vitesse})):null;
- function total(k){return g.every(function(r){return typeof r[k]==='number'&&Number.isFinite(r[k])})?g.reduce(function(a,r){return a+r[k]},0):null}var d=total('distance'),t=total('temps'),d15=total('r15'),d19=total('r19'),n19=total('r19n');out.rate=t>0&&d!==null?d/t:null;out.pct15=d>0&&d15!==null?d15/d*100:null;out.pct19=d>0&&d19!==null?d19/d*100:null;out.density=t>0&&n19!==null?n19/t:null;return out;
+ if(!rows.length)return null;var g=rows.filter(function(r){return cleanPosition(r.poste||playerPositions.get(r.player))!=='gb'}),out={},summed=['distance','r15','r19','r19n','sprint','sprintN','d30','d32','acc','dec'];summed.forEach(function(k){out[k]=availableSum(rows,k)});out.temps=availableMax(rows,'temps');out.tpi=mean(g,'tpi');out.gs=mean(g,'gs');out.vitesse=availableMax(rows,'vitesse');
+ function total(k){return availableSum(g,k)}var d=total('distance'),t=total('temps'),d15=total('r15'),d19=total('r19'),n19=total('r19n');out.rate=t>0&&d!==null?d/t:null;out.pct15=d>0&&d15!==null?d15/d*100:null;out.pct19=d>0&&d19!==null?d19/d*100:null;out.density=t>0&&n19!==null?n19/t:null;return out;
 }
 function renderSeasons(){
  var view=document.getElementById('seasons-view').value,stat=document.getElementById('seasons-stat').value,ath=document.getElementById('seasons-athletic'),prior=ath.value,st=document.getElementById('seasons-status'),out=document.getElementById('seasons-graphs'),table=document.getElementById('seasons-table'),group=value('groupe');
@@ -327,7 +332,7 @@ function renderComparative(){
  var professional=l1.find(function(r){return cleanPosition(r.Poste)===cleanPosition(poste)}),pro=professional?{distance:asNumber(professional['Distance (m)']),rate:Number(professional['Volume (m/min)']),r15:asNumber(professional['R>15 (m)']),pct15:percentage(professional['% R>15 (m)']),r19:asNumber(professional['R>19,8 (m)']),pct19:percentage(professional['%R>19,8 (m)']),sprint:asNumber(professional['Distance Sprint (m)']),acc:asNumber(professional.Acc),dec:asNumber(professional.Decc)}:null;
  if(pro)pro.referenceMetrics={rate:asNumber(professional['Volume (m/min)']),pct15:pro.pct15,pct19:pro.pct19,sprintMin:asNumber(professional['m/min sprint']),accMin:pro.acc===null?null:pro.acc/90,decMin:pro.dec===null?null:pro.dec/90};if(pos&&pos.referenceMetrics){pos.referenceMetrics.accMin=typeof pos.acc==='number'?pos.acc/90:null;pos.referenceMetrics.decMin=typeof pos.dec==='number'?pos.dec/90:null}
  var profiles;if(view==='matches'){profiles=[{label:'Match 1',data:a},{label:'Match 2',data:a&&b&&id(a)===id(b)?null:b}]}else if(view==='reference'){profiles=[{label:'Match',data:a},{label:'Médiane saison ≥90 min',data:playerMatchMedian(matches)},{label:'Référence poste',data:pos}]}else profiles=[{label:'Individuelle',data:personal},{label:'Poste '+poste+' · '+category,data:pos},{label:'L1 '+poste,data:pro}];
- table.innerHTML=profileTable(profiles);graphs.innerHTML=radarProfiles(profiles,view);st.textContent=player.value+' · '+group+(poste?' · '+poste:'')+' — Un tiret indique une valeur ou référence indisponible.'+(view==='matches'&&a&&b&&id(a)===id(b)?' Choisissez deux matchs distincts.':'');
+ table.innerHTML=profileTable(profiles);graphs.innerHTML=radarProfiles(profiles,view);st.textContent=player.value+' · '+group+(poste?' · '+poste:'')+' — Un tiret indique une valeur ou référence indisponible.'+(view==='matches'&&(!a||!b||id(a)===id(b))?' Choisissez deux matchs distincts.':'');
 }
 ['comparative-player','comparative-view','comparative-first','comparative-second','comparative-category'].forEach(function(id){document.getElementById(id).addEventListener('change',renderComparative)});
 function matchTeamSummary(rows,half){
@@ -384,7 +389,7 @@ function dailyMomentStats(rows){
  var result=sessionAverages(grouped.rows);if(!result)return null;
  result.rate=metric(result,'rate');result.pct15=metric(result,'pct15');result.pct19=metric(result,'pct19');
  var sessions=new Map();grouped.rows.forEach(function(r){var id=JSON.stringify([r.periode,r.semaine,r.jour,r.moment,r.athletique]);if(!sessions.has(id))sessions.set(id,[]);sessions.get(id).push(r)});
- var speeds=Array.from(sessions.values()).map(function(block){return mean(block,'vmaxPct')});result.vmaxPct=speeds.every(function(v){return v!==null})?Math.max.apply(null,speeds):null;
+ var speeds=Array.from(sessions.values()).map(function(block){return mean(block,'vmaxPct')});speeds=speeds.filter(function(v){return v!==null});result.vmaxPct=speeds.length?Math.max.apply(null,speeds):null;
  return result;
 }
 function dayGraphCard(title,slots,key,color,annotation,unit,secondary){
@@ -392,7 +397,7 @@ function dayGraphCard(title,slots,key,color,annotation,unit,secondary){
  function shade(moment){return moment==='Après-midi'?color:moment==='Matin'?color+'99':'#718096'}
  return '<article class="evo-card"><h3>'+text(title)+'</h3><div class="evo-bars" role="img" aria-label="'+text(title)+', total par jour et valeurs par moment">'+slots.map(function(slot){
   var r=slot.total,v=r&&!r.warning?r[key]:null,sub=r&&!r.warning&&annotation?r[annotation]:null,v2=r&&!r.warning&&secondary?r[secondary]:null;
-  function stack(metricKey,total,showAnnotation){var usable=slot.parts.length>0&&slot.parts.every(function(p){return p.stats&&!p.stats.warning&&typeof p.stats[metricKey]==='number'&&Number.isFinite(p.stats[metricKey])});if(!usable)return '<div class="day-stack"></div>';var height=max>0&&typeof total==='number'?Math.max(0,total/max*100):0;var label=fmtMetric(total,metricKey)+(showAnnotation&&sub!==null&&sub!==undefined?'<br>('+fmtMetric(sub,annotation)+(unit||'')+')':'');var parts=slot.parts.map(function(p){var n=p.stats[metricKey],h=max>0?Math.max(0,n/max*100):0;return '<div class="day-segment" style="--height:'+h+'%;--color:'+shade(p.moment)+'" aria-label="'+text(p.moment)+': '+fmtMetric(n,metricKey)+'">'+(slot.parts.length>1?fmtMetric(n,metricKey):'')+'</div>'}).join('');return '<div class="day-stack"'+(secondary?' style="width:37%"':'')+'><div class="evo-value" style="--value-height:'+height+'%">'+label+'</div>'+parts+'</div>'}
+  function stack(metricKey,total,showAnnotation){var usable=slot.parts.some(function(p){return p.stats&&!p.stats.warning&&typeof p.stats[metricKey]==='number'&&Number.isFinite(p.stats[metricKey])});if(!usable)return '<div class="day-stack"></div>';var height=max>0&&typeof total==='number'?Math.max(0,total/max*100):0;var label=fmtMetric(total,metricKey)+(showAnnotation&&sub!==null&&sub!==undefined?'<br>('+fmtMetric(sub,annotation)+(unit||'')+')':'');var parts=slot.parts.filter(function(p){return p.stats&&!p.stats.warning&&typeof p.stats[metricKey]==='number'&&Number.isFinite(p.stats[metricKey])}).map(function(p){var n=p.stats[metricKey],h=max>0?Math.max(0,n/max*100):0;return '<div class="day-segment" style="--height:'+h+'%;--color:'+shade(p.moment)+'" aria-label="'+text(p.moment)+': '+fmtMetric(n,metricKey)+'">'+(slot.parts.length>1?fmtMetric(n,metricKey):'')+'</div>'}).join('');return '<div class="day-stack"'+(secondary?' style="width:37%"':'')+'><div class="evo-value" style="--value-height:'+height+'%">'+label+'</div>'+parts+'</div>'}
   return '<div class="evo-col"><div class="day-track">'+stack(key,v,true)+(secondary?stack(secondary,v2,false):'')+'</div><div class="evo-week" title="'+text(slot.label)+'">'+text(compactGraphLabel(slot.label))+'</div></div>';
  }).join('')+'</div><div class="day-legend"><span><i class="day-key" style="--color:'+color+'"></i>Après-midi</span><span><i class="day-key" style="--color:'+color+'99"></i>Matin</span>'+(slots.some(function(slot){return slot.parts.some(function(p){return p.moment!=='Matin'&&p.moment!=='Après-midi'})})?'<span><i class="day-key" style="--color:#718096"></i>Autre moment</span>':'')+(secondary?'<span>Barres : Acc / Dec</span>':'')+'</div></article>';
 }
