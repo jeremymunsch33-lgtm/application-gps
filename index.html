@@ -54,6 +54,18 @@ thead .player{background:#0b1f3a}thead .temps{background:#666666}thead .aero{bac
 /* Largeurs de tableaux selon les proportions des rapports Shiny. */
 #main-report table{table-layout:auto;min-width:1050px}#main-report th.player,#main-report tbody td:first-child{min-width:110px;width:110px}#main-report thead tr:nth-child(2) th{min-width:50px}#main-report thead tr:nth-child(2) th:nth-child(4),#main-report thead tr:nth-child(2) th:nth-child(7){min-width:110px}#main-report thead tr:nth-child(2) th:nth-child(5),#main-report thead tr:nth-child(2) th:nth-child(9),#main-report thead tr:nth-child(2) th:nth-child(10),#main-report thead tr:nth-child(2) th:nth-child(14){min-width:75px}#main-report tbody td:not(:first-child){text-align:center}
 #comparison table{min-width:1440px}#week-extra-table.week-ref-table{min-width:1176px}#week-ratio-table{min-width:1300px}#match-report-table{min-width:1300px}#match-report-table th,#week-extra-table th,#week-ratio-table th{overflow-wrap:normal}
+/* Les rapports de séance et de match tiennent dans la largeur disponible. */
+#comparison .scroll,#match-report .scroll{overflow-x:visible}
+#comparison table,#match-report-table{width:100%;min-width:0;table-layout:fixed}
+#comparison table col:first-child{width:10%!important}
+#comparison table col:nth-child(even){width:9%!important}
+#comparison table col:nth-child(odd):not(:first-child){width:6%!important}
+#match-report-table col:first-child{width:12%!important}
+#match-report-table col:nth-child(2){width:5%!important}
+#match-report-table col:nth-child(3){width:7%!important}
+#match-report-table col:nth-child(n+4){width:4.75%!important}
+#comparison th,#comparison td,#match-report-table th,#match-report-table td{min-width:0;padding:5px 2px;white-space:normal;overflow-wrap:anywhere;word-break:normal;font-size:clamp(7px,.62vw,11px);line-height:1.15}
+#comparison tbody td:first-child,#match-report-table tbody td:first-child{text-align:left}
 @media print{#main-report table,#comparison table,#week-extra-table.week-ref-table,#week-ratio-table,#match-report-table{min-width:0}#main-report th.player,#main-report tbody td:first-child,#main-report thead tr:nth-child(2) th{min-width:0;width:auto}}
 
 /* Titres Impact ; texte, chiffres et commandes en Chakra Petch. */
