@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const config = window.GPS_CONFIG || {};
-  const fields = ['saison','periode','semaine','groupe','jour','moment','partie','athletique','player','temps','tpi','gs','acc','dec','distance','r15','r19','r19n','sprint','sprintN','d30','d32','vitesse','vmaxPct','matchType','journee','poste','positionStatus','statut','sourceRow'];
+  const fields = ['saison','periode','semaine','groupe','jour','moment','partie','athletique','player','temps','tpi','gs','acc','dec','distance','r15','r19','r19n','sprint','sprintN','d30','d32','vitesse','vmaxPct','matchType','matchGroup','journee','poste','positionStatus','statut','sourceRow'];
   const columns = {saison:'Saison',periode:'Periode',semaine:'Semaine',groupe:'Groupe',jour:'Date',moment:'Moment',partie:'PARTIE',athletique:'ATHLETIQUE',player:'Player',temps:'min',tpi:'TPI',gs:'GS',acc:'A3 (n)',dec:'D3 (n)',distance:'Distance (m)',r15:'R>15 (m)',r19:'R>19,8 (m)',r19n:'R>19,8 (n)',sprint:'Sprint (m)',sprintN:'Sprint (n)',d30:'Sprint 30m (m)',d32:'Sprint 32m (m)',vitesse:'Max Speed (km/h)',vmaxPct:'Max Speed (%)'};
   const numeric = new Set(['temps','tpi','gs','acc','dec','distance','r15','r19','r19n','sprint','sprintN','d30','d32','vitesse','vmaxPct']);
   let token = '', expires = 0, cached = null, bannerRevision = '';
@@ -29,9 +29,9 @@
     matches.forEach(x=>{add(m,key(x.Saison,x.Semaine,x.ATHLETIQUE,group(x.Groupe),date(x.Date)),x);add(mExact,key(x.Saison,x.Semaine,x.ATHLETIQUE,norm(x.Groupe),date(x.Date)),x)});
     positions.forEach(x=>{add(p,key(x.Saison,x.Player,group(x.Groupe),x.Journée),x);add(pExact,key(x.Saison,x.Player,norm(x.Groupe),x.Journée),x)});
     function resolve(exactMap,aliasMap,exactKey,aliasKey,rawGroup){const direct=exactMap.get(exactKey)||[];if(direct.length)return direct;const normalized=norm(rawGroup),category=group(rawGroup);return (aliasMap.get(aliasKey)||[]).filter(candidate=>normalized===category||norm(candidate.Groupe)===group(candidate.Groupe))} 
-    const rows=e.map((raw,i)=>{let r={sourceRow:i+2};Object.keys(columns).forEach(k=>r[k]=numeric.has(k)?num(raw[columns[k]]):str(raw[columns[k]]));r.jour=date(raw.Date);if(r.temps===null)r.temps=minutes(raw.Time);if(r.vmaxPct!==null && formats[i] && /%/.test(str(formats[i][0])))r.vmaxPct*=100;r.matchType='';r.journee='';r.poste='';r.positionStatus='';r.statut='';
-      if(/match/i.test(r.athletique)){const mm=resolve(mExact,m,key(r.saison,r.semaine,r.athletique,norm(r.groupe),r.jour),key(r.saison,r.semaine,r.athletique,group(r.groupe),r.jour),r.groupe);if(mm.length!==1||!str(mm[0].Journée))r.positionStatus=mm.length>1?'match_ambigu':'match_absent';else{r.matchType=str(mm[0].Type);r.journee=str(mm[0].Journée);const pp=resolve(pExact,p,key(r.saison,r.player,norm(r.groupe),r.journee),key(r.saison,r.player,group(r.groupe),r.journee),r.groupe);if(pp.length!==1||!str(pp[0].Poste))r.positionStatus=pp.length>1?'poste_ambigu':'poste_absent';else{r.poste=str(pp[0].Poste);r.statut=str(pp[0].Statut);r.positionStatus='ok'}}}return r}).filter(r=>r.player&&r.jour);
-    return {rows,players,opponents,l1};
+    const rows=e.map((raw,i)=>{let r={sourceRow:i+2};Object.keys(columns).forEach(k=>r[k]=numeric.has(k)?num(raw[columns[k]]):str(raw[columns[k]]));r.jour=date(raw.Date);if(r.temps===null)r.temps=minutes(raw.Time);if(r.vmaxPct!==null && formats[i] && /%/.test(str(formats[i][0])))r.vmaxPct*=100;r.matchType='';r.matchGroup='';r.journee='';r.poste='';r.positionStatus='';r.statut='';
+      if(/match/i.test(r.athletique)){const mm=resolve(mExact,m,key(r.saison,r.semaine,r.athletique,norm(r.groupe),r.jour),key(r.saison,r.semaine,r.athletique,group(r.groupe),r.jour),r.groupe);if(mm.length!==1||!str(mm[0].Journée))r.positionStatus=mm.length>1?'match_ambigu':'match_absent';else{r.matchType=str(mm[0].Type);r.matchGroup=str(mm[0].Groupe);r.journee=str(mm[0].Journée);const pp=resolve(pExact,p,key(r.saison,r.player,norm(r.groupe),r.journee),key(r.saison,r.player,group(r.groupe),r.journee),r.groupe);if(pp.length!==1||!str(pp[0].Poste))r.positionStatus=pp.length>1?'poste_ambigu':'poste_absent';else{r.poste=str(pp[0].Poste);r.statut=str(pp[0].Statut);r.positionStatus='ok'}}}return r}).filter(r=>r.player&&r.jour);
+    return {rows,players,opponents,l1,matches:matches.map(x=>({saison:str(x.Saison),semaine:str(x.Semaine),athletique:str(x.ATHLETIQUE),groupe:str(x.Groupe),jour:date(x.Date),type:str(x.Type),journee:str(x.Journée)}))};
   }
   async function getRange(range, option) {
     const url='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(config.spreadsheetId)+'/values/'+encodeURIComponent(range)+'?valueRenderOption='+option+'&dateTimeRenderOption=SERIAL_NUMBER';
@@ -65,7 +65,7 @@
     const seasons=Array.from(new Set(cached.rows.map(r=>r.saison).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
     const ordered=cached.rows.filter(r=>r.saison&&r.groupe&&r.moment&&r.athletique).sort((a,b)=>b.jour.localeCompare(a.jour));
     const season=seasons.includes(requested)?requested:(ordered.length?ordered[0].saison:seasons[seasons.length-1]||'');
-    return {format:'json',content:{season,seasons,fields,rows:cached.rows.filter(r=>r.saison===season).map(r=>fields.map(k=>r[k]??null)),players:cached.players,opponents:cached.opponents,l1:cached.l1,allRows:cached.rows.map(r=>fields.map(k=>r[k]??null)),referenceError:''}};
+    return {format:'json',content:{season,seasons,fields,rows:cached.rows.filter(r=>r.saison===season).map(r=>fields.map(k=>r[k]??null)),players:cached.players,opponents:cached.opponents,l1:cached.l1,matches:cached.matches,allRows:cached.rows.map(r=>fields.map(k=>r[k]??null)),referenceError:''}};
   }
   function showLogin(message){document.getElementById('auth-panel').style.display='flex';document.getElementById('auth-status').textContent=message||'';}
   window.google=window.google||{};window.google.script={run:{withSuccessHandler(fn){this.success=fn;return this},withFailureHandler(fn){this.failure=fn;return this},getDashboardBootstrap(force,season){let ok=this.success,fail=this.failure;bootstrap(force,season).then(ok).catch(fail)}}};
