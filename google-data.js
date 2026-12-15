@@ -25,11 +25,12 @@
     const logos=tables[6]&&tables[6].length?table(tables[6],['Equipe','Logo URL'],'LOGOS'):[];
     const byTeam=new Map();logos.forEach(item=>{const k=norm(item.Equipe);if(!k)return;if(!byTeam.has(k))byTeam.set(k,[]);byTeam.get(k).push(str(item['Logo URL']))});
     opponents.forEach(item=>{['DOM','EXT'].forEach((side,i)=>{const entries=byTeam.get(norm(item['Equipe '+side]));item['logo'+side]=entries?(entries.length===1?entries[0]:''):str(item['URL '+(i+1)]);if(entries&&entries.length>1)item.logoWarning=true})});
-    const m=new Map(), p=new Map();function add(map,k,v){if(!k)return;if(!map.has(k))map.set(k,[]);map.get(k).push(v)}
-    matches.forEach(x=>add(m,key(x.Saison,x.Semaine,x.ATHLETIQUE,group(x.Groupe),date(x.Date)),x));
-    positions.forEach(x=>add(p,key(x.Saison,x.Player,group(x.Groupe),x.Journée),x));
+    const m=new Map(), p=new Map(), mExact=new Map(),pExact=new Map();function add(map,k,v){if(!k)return;if(!map.has(k))map.set(k,[]);map.get(k).push(v)}
+    matches.forEach(x=>{add(m,key(x.Saison,x.Semaine,x.ATHLETIQUE,group(x.Groupe),date(x.Date)),x);add(mExact,key(x.Saison,x.Semaine,x.ATHLETIQUE,norm(x.Groupe),date(x.Date)),x)});
+    positions.forEach(x=>{add(p,key(x.Saison,x.Player,group(x.Groupe),x.Journée),x);add(pExact,key(x.Saison,x.Player,norm(x.Groupe),x.Journée),x)});
+    function resolve(exactMap,aliasMap,exactKey,aliasKey,rawGroup){const direct=exactMap.get(exactKey)||[];if(direct.length)return direct;const normalized=norm(rawGroup),category=group(rawGroup);return (aliasMap.get(aliasKey)||[]).filter(candidate=>normalized===category||norm(candidate.Groupe)===group(candidate.Groupe))} 
     const rows=e.map((raw,i)=>{let r={sourceRow:i+2};Object.keys(columns).forEach(k=>r[k]=numeric.has(k)?num(raw[columns[k]]):str(raw[columns[k]]));r.jour=date(raw.Date);if(r.temps===null)r.temps=minutes(raw.Time);if(r.vmaxPct!==null && formats[i] && /%/.test(str(formats[i][0])))r.vmaxPct*=100;r.matchType='';r.journee='';r.poste='';r.positionStatus='';r.statut='';
-      if(/match/i.test(r.athletique)){const mm=m.get(key(r.saison,r.semaine,r.athletique,group(r.groupe),r.jour))||[];if(mm.length!==1||!str(mm[0].Journée))r.positionStatus=mm.length>1?'match_ambigu':'match_absent';else{r.matchType=str(mm[0].Type);r.journee=str(mm[0].Journée);const pp=p.get(key(r.saison,r.player,group(r.groupe),r.journee))||[];if(pp.length!==1||!str(pp[0].Poste))r.positionStatus=pp.length>1?'poste_ambigu':'poste_absent';else{r.poste=str(pp[0].Poste);r.statut=str(pp[0].Statut);r.positionStatus='ok'}}}return r}).filter(r=>r.player&&r.jour);
+      if(/match/i.test(r.athletique)){const mm=resolve(mExact,m,key(r.saison,r.semaine,r.athletique,norm(r.groupe),r.jour),key(r.saison,r.semaine,r.athletique,group(r.groupe),r.jour),r.groupe);if(mm.length!==1||!str(mm[0].Journée))r.positionStatus=mm.length>1?'match_ambigu':'match_absent';else{r.matchType=str(mm[0].Type);r.journee=str(mm[0].Journée);const pp=resolve(pExact,p,key(r.saison,r.player,norm(r.groupe),r.journee),key(r.saison,r.player,group(r.groupe),r.journee),r.groupe);if(pp.length!==1||!str(pp[0].Poste))r.positionStatus=pp.length>1?'poste_ambigu':'poste_absent';else{r.poste=str(pp[0].Poste);r.statut=str(pp[0].Statut);r.positionStatus='ok'}}}return r}).filter(r=>r.player&&r.jour);
     return {rows,players,opponents,l1};
   }
   async function getRange(range, option) {
