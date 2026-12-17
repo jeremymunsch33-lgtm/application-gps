@@ -41,6 +41,11 @@
     if(!response.ok){const err=Error('Lecture Google Sheets impossible ('+response.status+'). Vérifiez les noms des feuilles et la configuration.');err.status=response.status;throw err}
     return (await response.json()).values||[];
   }
+  const logoCache = new Map();
+  function clearLogos(){logoCache.forEach(entry=>{if(entry.url)URL.revokeObjectURL(entry.url)});logoCache.clear()}
+  function driveFileId(link){try{const u=new URL(String(link||''));if(u.hostname!=='drive.google.com')return '';const m=/^\/file\/d\/([A-Za-z0-9_-]+)/.exec(u.pathname);const id=m?m[1]:u.searchParams.get('id');return id&&/^[A-Za-z0-9_-]+$/.test(id)?id:''}catch(e){return ''}}
+  window.gpsDriveLogoId=driveFileId;
+  window.gpsLoadDriveLogo=async function(link){const id=driveFileId(link);if(!id||!token||Date.now()>=expires)throw Error('Connexion Google requise');if(logoCache.has(id))return logoCache.get(id).promise;const currentToken=token,entry={url:''};entry.promise=(async()=>{const r=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?alt=media',{headers:{Authorization:'Bearer '+currentToken},cache:'no-store'});if(!r.ok)throw Error('Logo Drive inaccessible ('+r.status+')');const blob=await r.blob();if(!/^image\/(png|jpeg|gif|webp)$/i.test(blob.type))throw Error('Format de logo non pris en charge');if(token!==currentToken)throw Error('Connexion expirée');entry.url=URL.createObjectURL(blob);return entry.url})().catch(err=>{logoCache.delete(id);throw err});logoCache.set(id,entry);return entry.promise};
   function clearBanner(){bannerRevision='';const banner=document.querySelector('.report-banner');if(banner)banner.style.backgroundImage='none'}
   async function loadPrivateBanner(metadata, optional) {
     const header=metadata[0]||[], marker=str(header[0]), revision=str(header[1]), count=Number(header[2]);
@@ -73,9 +78,9 @@
     document.getElementById('login').addEventListener('click',()=>{
       if(!config.clientId||config.clientId.startsWith('REMPLACER')||!config.spreadsheetId||config.spreadsheetId.startsWith('REMPLACER')){showLogin('Configurez d’abord config.js en suivant le guide.');return}
       if(!window.google.accounts){showLogin('Le service de connexion Google n’est pas chargé. Vérifiez votre connexion Internet.');return}
-      const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',callback:async response=>{if(response.error){showLogin('Connexion refusée : '+response.error);return}token=response.access_token;expires=Date.now()+(response.expires_in||3600)*1000-30000;cached=null;try{await bootstrap(true,'');document.getElementById('auth-panel').style.display='none';document.getElementById('refresh').click()}catch(e){token='';cached=null;showLogin(e.message)}}});client.requestAccessToken();
+      const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:'https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/drive.readonly',callback:async response=>{if(response.error){showLogin('Connexion refusée : '+response.error);return}token=response.access_token;expires=Date.now()+(response.expires_in||3600)*1000-30000;cached=null;try{await bootstrap(true,'');document.getElementById('auth-panel').style.display='none';document.getElementById('refresh').click()}catch(e){token='';cached=null;showLogin(e.message)}}});client.requestAccessToken();
     });
-    document.getElementById('logout').addEventListener('click',()=>{let old=token;token='';expires=0;cached=null;clearBanner();if(old&&google.accounts)google.accounts.oauth2.revoke(old,()=>{});location.reload()});
+    document.getElementById('logout').addEventListener('click',()=>{let old=token;token='';expires=0;cached=null;clearBanner();clearLogos();if(old&&google.accounts)google.accounts.oauth2.revoke(old,()=>{});location.reload()});
     setInterval(()=>{if(token && document.visibilityState==='visible')document.getElementById('refresh').click()},300000);
   });
   if(typeof module!=='undefined'&&module.exports)module.exports={convert,minutes,date};
